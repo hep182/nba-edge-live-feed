@@ -1,26 +1,30 @@
 # Copies ESPN's live NBA scores and box scores to nba_live.json on the `feed` branch about once a
-# minute while games are on (feed.py). Three runs a day cover 15:45 to about 09:30 UTC; each stops
-# early when no game is in play or due before it ends. The NBA Edge site's scheduled runs read the file.
+# minute while games are on (feed.py). Each run polls for up to 350 minutes and stops early when no
+# game is in play or due before it ends. The NBA Edge site's scheduled runs read the file.
 name: NBA live feed
 
 on:
   schedule:
-    - cron: "45 15 * * *"   # 10:45 a.m. Eastern: weekend and holiday afternoon games
-    - cron: "41 21 * * *"   # 4:41 p.m. Eastern: the evening games
-    - cron: "37 3 * * *"    # 10:37 p.m. Eastern: the late games
+    # A run is asked for every two hours because GitHub has been starting this workflow's scheduled
+    # runs hours late (on 2026-12-05 they started at 03:04, 12:31 and 22:28 UTC against scheduled
+    # times of 03:37, 15:45 and 21:41). A run asked for while another is going waits for it, so the
+    # feed carries on when the first one reaches its time limit. A run with nothing to do stops in
+    # seconds.
+    - cron: "17 */2 * * *"
   workflow_dispatch:
     inputs:
       minutes:
         description: "How long to poll, in minutes (at most 350)"
         default: "350"
 
-# one poller at a time; a run that is due while another is going waits for it
+# One poller at a time. A run that is due while another is going waits for it; if a newer one is
+# asked for meanwhile, GitHub cancels the older waiting one (it shows as cancelled: that is normal).
 concurrency:
   group: nba-live-feed
   cancel-in-progress: false
 
 permissions:
-  contents: write   # to push nba_live.json to the feed branch
+  contents: write   # to push nba_live.json to the feed branch and the box scores to the finals branch
 
 jobs:
   poll:
